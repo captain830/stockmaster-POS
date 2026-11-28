@@ -51,18 +51,18 @@ export async function getDashboardStats(businessId, branchId) {
     prisma.customer.count({ where: { businessId } }),
     prisma.supplier.count({ where: { businessId, isActive: true } }),
     prisma.$queryRaw`
-      SELECT COUNT(*) as count FROM Stock s
-      JOIN Product p ON p.id = s.productId
-      WHERE s.businessId = ${businessId}
-        AND p.isActive = 1
+      SELECT COUNT(*) as count FROM stock s
+      JOIN product p ON p.id = s."productId"
+      WHERE s."businessId" = ${businessId}
+        AND p."isActive" = true
         AND s.quantity > 0
-        AND s.quantity <= p.reorderLevel
+        AND s.quantity <= p."reorderLevel"
     `,
     prisma.$queryRaw`
-      SELECT COUNT(*) as count FROM Stock s
-      JOIN Product p ON p.id = s.productId
-      WHERE s.businessId = ${businessId}
-        AND p.isActive = 1
+      SELECT COUNT(*) as count FROM stock s
+      JOIN product p ON p.id = s."productId"
+      WHERE s."businessId" = ${businessId}
+        AND p."isActive" = true
         AND s.quantity <= 0
     `,
     prisma.sale.findMany({
@@ -79,13 +79,13 @@ export async function getDashboardStats(businessId, branchId) {
       },
     }),
     prisma.$queryRaw`
-      SELECT p.id, p.name, p.sku, p.baseUnit, p.reorderLevel,
-             s.quantity as currentStock
-      FROM Product p
-      JOIN Stock s ON s.productId = p.id
-      WHERE p.businessId = ${businessId}
-        AND p.isActive = 1
-        AND s.quantity <= p.reorderLevel
+      SELECT p.id, p.name, p.sku, p."baseUnit", p."reorderLevel",
+             s.quantity as "currentStock"
+      FROM product p
+      JOIN stock s ON s."productId" = p.id
+      WHERE p."businessId" = ${businessId}
+        AND p."isActive" = true
+        AND s.quantity <= p."reorderLevel"
       ORDER BY s.quantity ASC
       LIMIT 5
     `,
