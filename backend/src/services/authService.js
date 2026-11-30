@@ -159,7 +159,15 @@ export async function me(userId) {
     select: {
       id: true, email: true, fullName: true, role: true,
       businessId: true, branchId: true, isActive: true,
-      business: { select: { id: true, name: true, currency: true, currencySymbol: true } },
+      business: { 
+        select: { 
+          id: true, 
+          name: true, 
+          currency: true, 
+          currencySymbol: true, 
+          logo: true // <--- THIS IS MISSING
+        } 
+      },
       branch: { select: { id: true, name: true, code: true } },
     },
   });
