@@ -50,21 +50,26 @@ export async function getDashboardStats(businessId, branchId) {
     prisma.product.count({ where: { businessId, isActive: true } }),
     prisma.customer.count({ where: { businessId } }),
     prisma.supplier.count({ where: { businessId, isActive: true } }),
+
+    // Low stock: qty > 0 and qty <= reorderLevel
     prisma.$queryRaw`
-      SELECT COUNT(*) as count FROM stock s
+      SELECT COUNT(*)::int as count FROM stock s
       JOIN product p ON p.id = s."productId"
       WHERE s."businessId" = ${businessId}
         AND p."isActive" = true
         AND s.quantity > 0
         AND s.quantity <= p."reorderLevel"
     `,
+
+    // Out of stock: qty <= 0
     prisma.$queryRaw`
-      SELECT COUNT(*) as count FROM stock s
+      SELECT COUNT(*)::int as count FROM stock s
       JOIN product p ON p.id = s."productId"
       WHERE s."businessId" = ${businessId}
         AND p."isActive" = true
         AND s.quantity <= 0
     `,
+
     prisma.sale.findMany({
       where: { businessId, ...(branchId && { branchId }), status: 'COMPLETED' },
       orderBy: { createdAt: 'desc' },
@@ -78,6 +83,8 @@ export async function getDashboardStats(businessId, branchId) {
         _count: { select: { items: true } },
       },
     }),
+
+    // Low stock products list
     prisma.$queryRaw`
       SELECT p.id, p.name, p.sku, p."baseUnit", p."reorderLevel",
              s.quantity as "currentStock"
