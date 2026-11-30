@@ -134,14 +134,26 @@ function BusinessTab() {
           defaultTaxRate: Number(form.defaultTaxRate),
         },
       }),
-    onSuccess: () => {
+     onSuccess: async () => {
       toast.success('Business updated');
+      
+      // 1. Refresh the settings query
       qc.invalidateQueries({ queryKey: ['settings-business'] });
-      qc.invalidateQueries({ queryKey: ['auth-me'] });
+      
+      // 2. FORCE the app to fetch the new logo and update the global user state
+      try {
+        const { useAuthStore } = await import('../store/authStore.js');
+        const { authApi } = await import('../services/authApi.js');
+        
+        const freshUser = await authApi.me();
+        useAuthStore.getState().setUser(freshUser.user);
+      } catch (err) {
+        console.error("Failed to refresh user", err);
+      }
     },
     onError: () => toast.error('Update failed'),
   });
-
+  
   const onCurrencyChange = (e) => {
     const code = e.target.value;
     const found = CURRENCIES.find((c) => c.code === code);
