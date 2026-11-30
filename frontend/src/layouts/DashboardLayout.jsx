@@ -39,19 +39,39 @@ export default function DashboardLayout() {
 
   const canSee = (item) => !item.roles || item.roles.includes(user?.role);
 
+  // Fallback business info
+  const businessName = user?.business?.name || 'StockMaster';
+  const businessLogo = user?.business?.logo;
+  const roleLabel = user?.role === 'SUPER_ADMIN' ? 'Super Admin' : (user?.role || 'User');
+
   const SidebarContent = () => (
     <>
-      <div className="p-5 border-b flex justify-between items-center shrink-0">
-        <div>
-          <div className="flex items-center gap-2">
-            <Store className="h-5 w-5 text-primary" />
-            <span className="font-semibold text-lg">StockMaster</span>
+      {/* Header — Logo + Business Name */}
+      <div className="p-4 border-b flex justify-between items-center shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          {businessLogo ? (
+            <img
+              src={businessLogo}
+              alt={businessName}
+              className="w-10 h-10 rounded-md object-cover border shrink-0 bg-muted"
+              onError={(e) => { e.target.style.display = 'none'; }}
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
+              <Store className="h-5 w-5 text-primary" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="font-semibold text-sm truncate">{businessName}</p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              {roleLabel} · {user?.fullName?.split(' ')[0] || ''}
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground mt-1 truncate max-w-[160px]">
-            {user?.business?.name || user?.fullName}
-          </p>
         </div>
-        <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden p-1 rounded-md hover:bg-muted text-muted-foreground">
+        <button
+          onClick={() => setIsMobileMenuOpen(false)}
+          className="lg:hidden p-1 rounded-md hover:bg-muted text-muted-foreground shrink-0"
+        >
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -65,7 +85,9 @@ export default function DashboardLayout() {
               to={to}
               onClick={() => setIsMobileMenuOpen(false)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition ${
-                active ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                active
+                  ? "bg-primary text-primary-foreground font-medium"
+                  : "hover:bg-muted text-muted-foreground hover:text-foreground"
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -100,22 +122,39 @@ export default function DashboardLayout() {
       {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
           <aside className="relative w-64 max-w-[80vw] bg-card h-full flex flex-col shadow-2xl animate-in slide-in-from-left duration-200">
             <SidebarContent />
           </aside>
         </div>
       )}
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col h-full min-w-0">
-        {/* Mobile Header */}
+        {/* Mobile Header — Logo + Name */}
         <header className="lg:hidden h-14 border-b bg-card flex items-center justify-between px-4 shrink-0">
-          <div className="flex items-center gap-2">
-            <Store className="h-5 w-5 text-primary" />
-            <span className="font-semibold">StockMaster</span>
+          <div className="flex items-center gap-2 min-w-0">
+            {businessLogo ? (
+              <img
+                src={businessLogo}
+                alt={businessName}
+                className="w-8 h-8 rounded-md object-cover border shrink-0 bg-muted"
+                onError={(e) => { e.target.style.display = 'none'; }}
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
+                <Store className="h-4 w-4 text-primary" />
+              </div>
+            )}
+            <span className="font-semibold text-sm truncate">{businessName}</span>
           </div>
-          <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 -mr-2 rounded-md hover:bg-muted">
+          <button
+            onClick={() => setIsMobileMenuOpen(true)}
+            className="p-2 -mr-2 rounded-md hover:bg-muted shrink-0"
+          >
             <Menu className="h-5 w-5" />
           </button>
         </header>
