@@ -2,11 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { 
-  Search, ShoppingCart, Trash2, Plus, Minus, 
-  CreditCard, Banknote, Smartphone, Package, X 
+  Search, ShoppingCart, Plus, Minus, 
+  CreditCard, Banknote, Smartphone, Package, X, Lock, Loader2
 } from 'lucide-react';
 import { productApi } from '../services/productApi.js';
-import { saleApi } from '../services/saleApi.js';
+import { saleApi, cashRegisterApi } from '../services/saleApi.js';
 import { useAuthStore } from '../store/authStore.js';
 import { money } from '../utils/format.js';
 import Button from '../components/ui/Button.jsx';
@@ -21,7 +21,6 @@ function ProductCard({ product, onClick, currency }) {
       onClick={() => onClick(product)}
       className="flex flex-col text-left p-2 sm:p-3 rounded-xl border bg-card hover:border-primary transition-all shadow-sm hover:shadow-md group overflow-hidden h-full"
     >
-      {/* Image Area */}
       <div className="w-full aspect-square bg-muted/50 rounded-lg mb-3 flex items-center justify-center overflow-hidden relative">
         {product.image ? (
           <img 
@@ -37,7 +36,6 @@ function ProductCard({ product, onClick, currency }) {
         </div>
       </div>
 
-      {/* Details */}
       <div className="mt-auto w-full">
         <p className="font-semibold text-sm line-clamp-2 leading-tight">{product.name}</p>
         <p className="text-[11px] text-muted-foreground mt-0.5">{product.sku}</p>
@@ -98,7 +96,6 @@ function CheckoutModal({ isOpen, onClose, cart, subtotal, tax, total, onSuccess 
   return (
     <Modal open={isOpen} onClose={onClose} title="Checkout">
       <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Receipt Summary */}
         <div className="bg-muted/50 p-4 rounded-xl space-y-2 text-sm border">
           <div className="flex justify-between text-muted-foreground">
             <span>Subtotal</span><span>{money(subtotal, currency)}</span>
@@ -111,7 +108,6 @@ function CheckoutModal({ isOpen, onClose, cart, subtotal, tax, total, onSuccess 
           </div>
         </div>
 
-        {/* Payment Methods */}
         <div className="space-y-2">
           <Label>Payment Method</Label>
           <div className="grid grid-cols-3 gap-2">
@@ -135,7 +131,6 @@ function CheckoutModal({ isOpen, onClose, cart, subtotal, tax, total, onSuccess 
           </div>
         </div>
 
-        {/* Cash Input (Only for Cash) */}
         {paymentMethod === 'CASH' && (
           <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
             <Label>Cash Received</Label>
@@ -157,7 +152,6 @@ function CheckoutModal({ isOpen, onClose, cart, subtotal, tax, total, onSuccess 
           </div>
         )}
 
-        {/* M-PESA Reference */}
         {paymentMethod === 'MPESA' && (
           <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
             <Label>M-PESA Transaction Code</Label>
@@ -185,38 +179,45 @@ function CheckoutModal({ isOpen, onClose, cart, subtotal, tax, total, onSuccess 
   );
 }
 
-
 // --- Main POS Terminal ---
 export default function POS() {
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const currency = user?.business?.currencySymbol || 'KSh';
 
+  // Cash Register check
+  const { data: sessionData, isLoading: sessionLoading } = useQuery({
+    queryKey: ['cash-open-pos'],
+    queryFn: cashRegisterApi.getOpen,
+  });
+
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false); // For mobile layout
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
   
   const searchInputRef = useRef(null);
 
   const { data: productsData, isLoading } = useQuery({
     queryKey: ['pos-products', search],
     queryFn: () => productApi.list({ search, limit: 50 }),
+    enabled: !!sessionData?.session, // Only fetch products if register is open
   });
 
-useEffect(() => {
-  searchInputRef.current?.focus();
+  useEffect(() => {
+    if (!sessionData?.session) return;
+    
+    searchInputRef.current?.focus();
 
-  // Refocus if user clicks outside the search input
-  const handleClickOutside = (e) => {
-    if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'TEXTAREA') {
-      setTimeout(() => searchInputRef.current?.focus(), 50);
-    }
-  };
+    const handleClickOutside = (e) => {
+      if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'TEXTAREA') {
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      }
+    };
 
-  document.addEventListener('click', handleClickOutside);
-  return () => document.removeEventListener('click', handleClickOutside);
-}, []);
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, [sessionData?.session]);
 
   const addToCart = (product) => {
     setCart((prev) => {
@@ -264,12 +265,40 @@ useEffect(() => {
   const total = subtotal + tax;
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  // 1. Loading State
+  if (sessionLoading) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="mt-4 text-muted-foreground">Checking register status…</p>
+      </div>
+    );
+  }
+
+  // 2. Block POS if Register is Closed
+  if (!sessionData?.session) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center p-6 text-center">
+        <div className="bg-yellow-100 text-yellow-800 p-6 rounded-full mb-4">
+          <Lock className="h-10 w-10" />
+        </div>
+        <h2 className="text-2xl font-bold mb-2">Register is Closed</h2>
+        <p className="text-muted-foreground mb-6 max-w-md">
+          You must open your cash register shift before you can start selling. This ensures your cash is accounted for at the end of the day.
+        </p>
+        <Button onClick={() => window.location.href = '/cash-register'} size="lg">
+          Go to Cash Register
+        </Button>
+      </div>
+    );
+  }
+
+  // 3. Normal POS Layout
   return (
     <div className="flex h-full overflow-hidden bg-background relative">
       
       {/* LEFT: Products Area */}
       <div className="flex-1 flex flex-col h-full min-w-0">
-        {/* Search Header */}
         <div className="p-3 sm:p-4 border-b bg-card shrink-0">
           <form onSubmit={handleSearchSubmit}>
             <div className="relative max-w-2xl">
@@ -286,7 +315,6 @@ useEffect(() => {
           </form>
         </div>
 
-        {/* Products Grid */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-24 lg:pb-4">
           {isLoading ? (
             <p className="text-center py-10 text-muted-foreground">Loading products...</p>
@@ -311,7 +339,6 @@ useEffect(() => {
           lg:relative lg:translate-x-0 lg:shadow-none
         `}
       >
-        {/* Cart Header */}
         <div className="p-4 border-b flex justify-between items-center bg-muted/30 shrink-0">
           <div className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />
@@ -322,14 +349,12 @@ useEffect(() => {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => setCart([])} className="text-xs text-red-500 hover:underline mr-2">Clear</button>
-            {/* Close button only on mobile */}
             <button onClick={() => setIsMobileCartOpen(false)} className="lg:hidden p-1 rounded-md hover:bg-muted">
               <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        {/* Cart Items */}
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
           {cart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground opacity-50">
@@ -357,7 +382,6 @@ useEffect(() => {
           )}
         </div>
 
-        {/* Checkout Footer */}
         <div className="p-4 border-t bg-muted/10 shrink-0">
           <div className="space-y-1 mb-4 text-sm">
             <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{money(subtotal, currency)}</span></div>
@@ -392,7 +416,6 @@ useEffect(() => {
         </div>
       )}
 
-      {/* Checkout Modal */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
@@ -405,6 +428,7 @@ useEffect(() => {
           setIsCheckoutOpen(false);
           setIsMobileCartOpen(false);
           qc.invalidateQueries({ queryKey: ['pos-products'] });
+          qc.invalidateQueries({ queryKey: ['cash-open-pos'] }); // Refresh register data
         }}
       />
     </div>
