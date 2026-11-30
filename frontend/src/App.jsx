@@ -1,4 +1,5 @@
-﻿import { Routes, Route, Navigate } from "react-router-dom";
+﻿
+import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 
 // Authentication Pages
@@ -17,6 +18,7 @@ import POS from "./pages/POS.jsx";
 import Sales from "./pages/Sales.jsx";
 import Customers from "./pages/Customers.jsx";
 import CashRegister from "./pages/CashRegister.jsx";
+import Returns from "./pages/Returns.jsx";
 
 // Product Management
 import Products from "./pages/Products.jsx";
@@ -41,19 +43,13 @@ export default function App() {
       <Toaster position="top-right" richColors />
 
       <Routes>
-        {/* =================================
-            PUBLIC AUTHENTICATION ROUTES
-        ================================= */}
-
+        {/* PUBLIC AUTHENTICATION ROUTES */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
 
-        {/* =================================
-            PROTECTED DASHBOARD ROUTES
-        ================================= */}
-
+        {/* PROTECTED DASHBOARD ROUTES */}
         <Route
           element={
             <ProtectedRoute>
@@ -61,7 +57,6 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          {/* Dashboard */}
           <Route path="/" element={<Dashboard />} />
 
           {/* Sales and POS */}
@@ -69,6 +64,9 @@ export default function App() {
           <Route path="/sales" element={<Sales />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/cash-register" element={<CashRegister />} />
+
+          {/* Returns */}
+          <Route path="/returns" element={<Returns />} />
 
           {/* Product Management */}
           <Route
@@ -85,9 +83,7 @@ export default function App() {
           <Route
             path="/categories"
             element={
-              <ProtectedRoute
-                roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}
-              >
+              <ProtectedRoute roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}>
                 <Categories />
               </ProtectedRoute>
             }
@@ -96,9 +92,7 @@ export default function App() {
           <Route
             path="/suppliers"
             element={
-              <ProtectedRoute
-                roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}
-              >
+              <ProtectedRoute roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}>
                 <Suppliers />
               </ProtectedRoute>
             }
@@ -131,9 +125,7 @@ export default function App() {
           <Route
             path="/payments"
             element={
-              <ProtectedRoute
-                roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}
-              >
+              <ProtectedRoute roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}>
                 <Payments />
               </ProtectedRoute>
             }
@@ -142,21 +134,16 @@ export default function App() {
           <Route
             path="/expenses"
             element={
-              <ProtectedRoute
-                roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}
-              >
+              <ProtectedRoute roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}>
                 <Expenses />
               </ProtectedRoute>
             }
           />
 
-          {/* Reports */}
           <Route
             path="/reports"
             element={
-              <ProtectedRoute
-                roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}
-              >
+              <ProtectedRoute roles={["OWNER", "MANAGER", "SUPER_ADMIN"]}>
                 <Reports />
               </ProtectedRoute>
             }
@@ -166,21 +153,15 @@ export default function App() {
           <Route
             path="/settings"
             element={
-              <ProtectedRoute
-                roles={["OWNER", "SUPER_ADMIN"]}
-              >
+              <ProtectedRoute roles={["OWNER", "SUPER_ADMIN"]}>
                 <Settings />
               </ProtectedRoute>
             }
           />
         </Route>
 
-        {/* =================================
-            UNKNOWN ROUTES
-        ================================= */}
-
+        {/* UNKNOWN ROUTES */}
         <Route path="*" element={<Navigate to="/" replace />} />
-
       </Routes>
     </>
   );

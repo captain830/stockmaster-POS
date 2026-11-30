@@ -15,10 +15,12 @@ router.post(
       return res.status(400).json({ success: false, message: 'No file uploaded' });
     }
 
+    // Upload the buffer directly to Cloudinary
     const result = await uploadToCloudinary(req.file.buffer);
+    
     res.json({
       success: true,
-      imageUrl: result.secure_url,
+      imageUrl: result.secure_url, // This is the permanent URL
       publicId: result.public_id,
     });
   })

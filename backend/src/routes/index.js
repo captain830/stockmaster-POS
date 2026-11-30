@@ -13,6 +13,7 @@ import purchaseRoutes from './purchases.js';
 import expenseRoutes from './expenses.js';
 import reportRoutes from './reports.js';
 import settingsRoutes from './settings.js';
+import returnRoutes from './returns.js';
 
 const router = Router();
 
@@ -49,5 +50,6 @@ router.use('/purchases', purchaseRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/reports', reportRoutes);
 router.use('/settings', settingsRoutes);
+router.use('/returns', returnRoutes);
 
 export default router;
