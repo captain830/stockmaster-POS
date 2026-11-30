@@ -1,41 +1,40 @@
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
-import { v4 as uuidv4 } from 'uuid'; // We'll install this next
-import { badRequest } from '../utils/httpError.js';
+import { v2 as cloudinary } from 'cloudinary';
 
-// Ensure the uploads folder exists
-const uploadDir = 'uploads/';
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    // Generate a unique filename: timestamp-random.ext
-    const ext = path.extname(file.originalname);
-    const uniqueName = `${Date.now()}-${uuidv4()}${ext}`;
-    cb(null, uniqueName);
-  },
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|webp|gif/;
-  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = allowedTypes.test(file.mimetype);
+// Use memory storage — file is held in RAM, uploaded to Cloudinary directly
+const storage = multer.memoryStorage();
 
-  if (extname && mimetype) {
-    cb(null, true);
-  } else {
-    cb(badRequest('Only images (jpeg, jpg, png, webp, gif) are allowed'));
-  }
+const fileFilter = (req, file, cb) => {
+  const allowed = /jpeg|jpg|png|webp|gif/;
+  const okExt = allowed.test(file.originalname.split('.').pop().toLowerCase());
+  const okMime = allowed.test(file.mimetype);
+  if (okExt && okMime) return cb(null, true);
+  const err = new Error('Only images (jpeg, jpg, png, webp, gif) allowed');
+  err.status = 400;
+  cb(err);
 };
 
 export const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter,
 });
+
+export function uploadToCloudinary(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: 'stockmaster/products', resource_type: 'image' },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result);
+      }
+    );
+    stream.end(buffer);
+  });
+}

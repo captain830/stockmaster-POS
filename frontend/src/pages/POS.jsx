@@ -204,9 +204,19 @@ export default function POS() {
     queryFn: () => productApi.list({ search, limit: 50 }),
   });
 
-  useEffect(() => {
-    searchInputRef.current?.focus();
-  }, []);
+useEffect(() => {
+  searchInputRef.current?.focus();
+
+  // Refocus if user clicks outside the search input
+  const handleClickOutside = (e) => {
+    if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'TEXTAREA') {
+      setTimeout(() => searchInputRef.current?.focus(), 50);
+    }
+  };
+
+  document.addEventListener('click', handleClickOutside);
+  return () => document.removeEventListener('click', handleClickOutside);
+}, []);
 
   const addToCart = (product) => {
     setCart((prev) => {
