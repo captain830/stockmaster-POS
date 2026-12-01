@@ -185,10 +185,15 @@ export default function POS() {
   const user = useAuthStore((s) => s.user);
   const currency = user?.business?.currencySymbol || 'KSh';
 
-  // Cash Register check
+  // --- PROBLEM 1 FIX: Check if the user is an Owner ---
+  // Owners do not need to open a register session
+  const isOwner = user?.role === 'OWNER' || user?.role === 'SUPER_ADMIN';
+
+  // Only check for a cash register session if the user is NOT an owner
   const { data: sessionData, isLoading: sessionLoading } = useQuery({
     queryKey: ['cash-open-pos'],
     queryFn: cashRegisterApi.getOpen,
+    enabled: !isOwner, // Don't even fetch the session for owners
   });
 
   const [search, setSearch] = useState('');
@@ -201,11 +206,12 @@ export default function POS() {
   const { data: productsData, isLoading } = useQuery({
     queryKey: ['pos-products', search],
     queryFn: () => productApi.list({ search, limit: 50 }),
-    enabled: !!sessionData?.session, // Only fetch products if register is open
+    // Only fetch products if the register is open OR if the user is an owner
+    enabled: isOwner || !!sessionData?.session,
   });
 
   useEffect(() => {
-    if (!sessionData?.session) return;
+    if (!isOwner && !sessionData?.session) return;
     
     searchInputRef.current?.focus();
 
@@ -217,7 +223,7 @@ export default function POS() {
 
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
-  }, [sessionData?.session]);
+  }, [isOwner, sessionData?.session]);
 
   const addToCart = (product) => {
     setCart((prev) => {
@@ -265,8 +271,8 @@ export default function POS() {
   const total = subtotal + tax;
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  // 1. Loading State
-  if (sessionLoading) {
+  // 1. Loading State (only for non-owners)
+  if (!isOwner && sessionLoading) {
     return (
       <div className="h-full flex flex-col items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -275,8 +281,8 @@ export default function POS() {
     );
   }
 
-  // 2. Block POS if Register is Closed
-  if (!sessionData?.session) {
+  // 2. Block POS if Register is Closed (ONLY for non-owners)
+  if (!isOwner && !sessionData?.session) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-6 text-center">
         <div className="bg-yellow-100 text-yellow-800 p-6 rounded-full mb-4">
@@ -293,7 +299,7 @@ export default function POS() {
     );
   }
 
-  // 3. Normal POS Layout
+  // 3. Normal POS Layout (Owners always reach this)
   return (
     <div className="flex h-full overflow-hidden bg-background relative">
       
@@ -428,7 +434,7 @@ export default function POS() {
           setIsCheckoutOpen(false);
           setIsMobileCartOpen(false);
           qc.invalidateQueries({ queryKey: ['pos-products'] });
-          qc.invalidateQueries({ queryKey: ['cash-open-pos'] }); // Refresh register data
+          if (!isOwner) qc.invalidateQueries({ queryKey: ['cash-open-pos'] });
         }}
       />
     </div>
