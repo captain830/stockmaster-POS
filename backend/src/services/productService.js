@@ -1,35 +1,95 @@
 import { prisma } from '../config/prisma.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 
+
 export async function listProducts(businessId, branchId, query = {}) {
-  const { search, categoryId, page = 1, limit = 20, active } = query;
+  const {
+    search,
+    categoryId,
+    page = 1,
+    limit = 20,
+    active,
+  } = query;
+
   const where = { businessId };
-  if (categoryId) where.categoryId = categoryId;
-  if (active === 'true') where.isActive = true;
-  if (active === 'false') where.isActive = false;
-  if (search) {
+
+  if (categoryId) {
+    where.categoryId = categoryId;
+  }
+
+  if (active === 'true') {
+    where.isActive = true;
+  }
+
+  if (active === 'false') {
+    where.isActive = false;
+  }
+
+  // Search product name, SKU, barcode and brand
+  const searchTerm = String(search || '').trim();
+
+  if (searchTerm) {
     where.OR = [
-      { name: { contains: search } },
-      { sku: { contains: search } },
-      { barcode: { contains: search } },
+      {
+        name: {
+          contains: searchTerm,
+          mode: 'insensitive',
+        },
+      },
+      {
+        sku: {
+          contains: searchTerm,
+          mode: 'insensitive',
+        },
+      },
+      {
+        barcode: {
+          contains: searchTerm,
+          mode: 'insensitive',
+        },
+      },
+      {
+        brand: {
+          contains: searchTerm,
+          mode: 'insensitive',
+        },
+      },
     ];
   }
 
-  const skip = (Number(page) - 1) * Number(limit);
+  const pageNumber = Math.max(1, Number(page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(limit) || 20));
+  const skip = (pageNumber - 1) * pageSize;
+
   const [items, total] = await Promise.all([
     prisma.product.findMany({
       where,
       skip,
-      take: Number(limit),
+      take: pageSize,
       orderBy: { name: 'asc' },
       include: {
-        category: { select: { id: true, name: true, colorHex: true } },
-        supplier: { select: { id: true, name: true } },
+        category: {
+          select: {
+            id: true,
+            name: true,
+            colorHex: true,
+          },
+        },
+        supplier: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
         stock: branchId
-          ? { where: { branchId }, select: { quantity: true } }
+          ? {
+              where: { branchId },
+              select: { quantity: true },
+            }
           : false,
       },
     }),
+
     prisma.product.count({ where }),
   ]);
 
@@ -39,11 +99,12 @@ export async function listProducts(businessId, branchId, query = {}) {
       currentStock: Number(p.stock?.[0]?.quantity ?? 0),
     })),
     total,
-    page: Number(page),
-    pageSize: Number(limit),
-    totalPages: Math.ceil(total / Number(limit)) || 1,
+    page: pageNumber,
+    pageSize,
+    totalPages: Math.ceil(total / pageSize) || 1,
   };
 }
+
 
 export async function getProduct(businessId, id) {
   const product = await prisma.product.findFirst({
