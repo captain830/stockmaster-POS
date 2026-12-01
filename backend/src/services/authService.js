@@ -1,3 +1,4 @@
+import { Resend } from 'resend';
 import crypto from 'crypto';
 import { prisma } from '../config/prisma.js';
 import { hashPassword, comparePassword } from '../utils/password.js';
@@ -10,6 +11,7 @@ const DEFAULT_EXPENSE_CATEGORIES = [
   'Rent', 'Electricity', 'Water', 'Transport', 'Salaries',
   'Repairs', 'Internet', 'Security', 'Other',
 ];
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 function buildTokenPayload(user) {
   return {
@@ -190,11 +192,15 @@ export async function changePassword(userId, currentPassword, newPassword) {
 
 export async function forgotPassword(email) {
   const user = await prisma.user.findUnique({ where: { email } });
-  // Don't reveal whether email exists
-  if (!user) return { message: 'If that email exists, a reset link was sent' };
+  
+  // Always return the same message so attackers can't guess emails
+  const genericMessage = { message: 'If that email exists, a reset link was sent' };
+  if (!user) return genericMessage;
 
+  // 1. Create the reset token
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  
   await prisma.passwordReset.create({
     data: {
       userId: user.id,
@@ -202,10 +208,40 @@ export async function forgotPassword(email) {
       expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
     },
   });
+  const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${token}`;
 
-  // In production: send email with token. For now, log to console.
-  console.log(`[RESET TOKEN for ${email}]: ${token}`);
-  return { message: 'If that email exists, a reset link was sent', devToken: token };
+  // 2. Send the email using Resend
+  try {
+    const { data, error } = await resend.emails.send({
+      from: 'StockMaster <onboarding@resend.dev>', // Use this for testing
+      to: user.email, // Must be the email you signed up with on Resend for testing
+      subject: 'Reset your StockMaster password',
+      html: `
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2>Password Reset Request</h2>
+          <p>Hello ${user.fullName},</p>
+          <p>You requested to reset your password. Click the button below to set a new one:</p>
+          <a href="${resetUrl}" style="background-color: #2563eb; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; margin: 20px 0;">
+            Reset Password
+          </a>
+          <p>Or copy this link: <br> <a href="${resetUrl}">${resetUrl}</a></p>
+          <p style="color: #666; font-size: 12px;">This link expires in 1 hour. If you didn't request this, ignore this email.</p>
+        </div>
+      `,
+    });
+
+    if (error) {
+      console.error('Resend Error:', error);
+      return genericMessage; // Don't reveal the error to the client
+    }
+
+    console.log('Email sent successfully:', data?.id);
+    return genericMessage;
+
+  } catch (err) {
+    console.error('Failed to send email:', err);
+    return genericMessage;
+  }
 }
 
 export async function resetPassword(token, newPassword) {
